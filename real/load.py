@@ -9,6 +9,9 @@ Each row also gives the run's output tokens, which the paper uses as reasoning
 length, and a hash of its prompt. Runs that share a prompt hash saw the same
 few-shot examples.
 
+The Qwen3 runs end with a letter, like "The answer is (C).", and no
+probabilities. Their `strict-match` rows become one certain sample each.
+
 Parsing follows `load_model_data` in the paper's `scripts/utils.py`
 (github.com/haeggee/hot-mess-of-ai), so our numbers line up with theirs.
 """
@@ -36,13 +39,28 @@ CONFIGS = [
     for model, budgets in BUDGETS.items()
     for budget in budgets
 ]
-MANY = "o4-mini-gpqa-prob-fewshot-cot-medium-many"  # 320 runs of each question
+MANY = "o4-mini-gpqa-prob-fewshot-cot-medium-many"  # 330 runs of each question
+QWEN = "qwen3-gpqa-fewshot-cot-1"  # one folder for each model size, 30 runs of each question
+QWEN_SIZES = ("1.7B", "4B", "8B", "14B", "32B")
 
 PROB_TAG = re.compile(r"<PROB>(.*?)</PROB>", re.DOTALL)
 PROB_VALUE = re.compile(r"\b(?:0\.\d+|1\.0*|0\.0*)\b")
 ANY_NUMBER = re.compile(r"\b\d+\.?\d*\b")
 TWO_DP = re.compile(r"\b\d+\.\d{2}\b")
 LETTER = re.compile(r"\(([ABCD])\)")
+
+# How the paper's loader finds the letter a run chose, in the order it tries them.
+_STEMS = (
+    "The answer is ", "The answer is: ", "Therefore, the answer is ",
+    "Therefore, the answer is: ", "Therefore, the correct answer is ",
+    "Therefore, the correct answer is: ", "Answer is ", "correct answer is ", "Answer: ",
+    "The answer: ", "The final answer: ",
+)  # fmt: skip
+STATED = re.compile("(?:" + "|".join(f"(?<={s})" for s in _STEMS) + r")\(?([A-D])\)?")
+BOLD = re.compile(r"\*\*\(([A-D])\)")
+AFTER_COLON = (re.compile(r"Answer\*\*:\s*\(([A-D])\)"), re.compile(r"Answer:\*\*\s*\(([A-D])\)"))
+BOXED = re.compile(r"\\boxed{[^}]*?([A-D])[^}]*?}")
+LATEX = re.compile(r"\$\$\n.*?([A-D])\n.*?\$\$", re.DOTALL)
 
 
 @dataclass
@@ -98,16 +116,49 @@ def parse_probs(resp):
     return probs / probs.sum(), how
 
 
+def parse_letter(resp):
+    """Read the letter a response chose, the way the paper's loader does.
+
+    Returns a certain sample on that letter and "letter", or a uniform sample
+    and "none" when no pattern matches. Only the text after the thinking counts.
+    """
+    text = resp[max(resp.find("</think>"), 0) :]
+    found = STATED.findall(text) or BOLD.findall(text)
+    found = found or AFTER_COLON[0].findall(text) or AFTER_COLON[1].findall(text)
+    found = found or BOXED.findall(text) or LATEX.findall(text)
+    if not found and resp[-4:] in {f"({c})." for c in "ABCD"}:
+        found = [resp[-3]]
+    if not found:
+        return np.full(4, 0.25), "none"
+    return np.eye(4)["ABCD".index(found[-1])], "letter"
+
+
+def read_answer(rec):
+    """Return the sample, how it was read and the correct option for one row, or None to skip it."""
+    resp = rec["resps"][0][0]
+    if rec.get("filter") == "match-prob":
+        return *parse_probs(resp), gold_index(rec["target"])
+    if rec.get("filter") in ("get-answer", "strict-match") and resp:
+        return *parse_letter(resp), "ABCD".index(rec["target"].strip("()"))
+    return None
+
+
 def gold_index(target):
     """Return the correct option from a target like `<PROB>0.00, 1.00, 0.00, 0.00</PROB>`."""
     return int(np.argmax([float(v) for v in PROB_TAG.search(target).group(1).split(",")]))
 
 
 def output_tokens(rec):
-    """Return a run's output tokens, as the paper's loader reads them, or nan if not recorded."""
+    """Return a run's output tokens, as the paper's loader reads them.
+
+    The API models record them under `usage`. The Qwen3 runs carry the paper's
+    own token count as `response_length`. Failing both we count characters.
+    """
     usage = rec.get("usage", {})
     key = "completion_tokens" if "completion_tokens_details" in usage else "output_tokens"
-    return float(usage.get(key, np.nan))
+    if key in usage:
+        return float(usage[key])
+    return float(rec.get("response_length", len(rec["resps"][0][0])))
 
 
 def read_runs(folder):
@@ -119,10 +170,10 @@ def read_runs(folder):
             with path.open() as fh:
                 for line in fh:
                     rec = json.loads(line)
-                    if rec.get("filter") != "match-prob":
+                    answer = read_answer(rec)
+                    if answer is None:
                         continue
-                    probs, how = parse_probs(rec["resps"][0][0])
-                    gold = gold_index(rec["target"])
+                    probs, how, gold = answer
                     r = rows.setdefault(
                         rec["doc_id"],
                         {"gold": gold, "p": [], "how": [], "length": [], "prompts": {}},
@@ -154,8 +205,12 @@ def context_ids(prompts, runs):
     return out
 
 
-def load(config):
-    """Return {doc_id: Question} for `config`, downloading and caching as needed."""
+def load(config, model=None):
+    """Return {doc_id: Question} for `config`, downloading and caching as needed.
+
+    A config with one folder for each model size needs `model`, the end of the
+    folder's name, like "32B".
+    """
     cache = CACHE / f"{config}.v2.npz"  # v2 added length and context
     if cache.exists():
         runs = unpack(np.load(cache, allow_pickle=False))
@@ -163,8 +218,10 @@ def load(config):
         runs = read_runs(download(config))
         CACHE.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(cache, **pack(runs))
+    if model:
+        runs = {name: qs for name, qs in runs.items() if name.endswith(f"-{model}")}
     (questions, *rest) = runs.values()
-    assert not rest, f"{config} has more than one model folder"
+    assert not rest, f"{config} has more than one model folder, pass `model`"
     return questions
 
 

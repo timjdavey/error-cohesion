@@ -10,7 +10,8 @@ runs favour, whether the wrong runs agree, and how much of the variance lies
 between the ten few-shot contexts.
 
 Run `uv run real/main.py` for the pilot config, `uv run real/main.py --config NAME`
-for another, or `uv run real/main.py --all` for every probability config.
+for another, `uv run real/main.py --all` for every probability config, or
+`uv run real/main.py --sizes` for the five Qwen3 model sizes.
 Per-question results go to `real/results/<config>.csv`.
 """
 
@@ -23,7 +24,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from load import CONFIGS, load
+from load import CONFIGS, QWEN, QWEN_SIZES, load
 from measures import PAPER_EPS, pooled, readings, shuffled_split, split
 
 RESULTS = Path(__file__).parent / "results"
@@ -50,11 +51,15 @@ def question_row(q):
     }
 
 
-def run(config):
-    """Measure every question in `config`, write the CSV and return the rows."""
-    rows = [question_row(q) for q in load(config).values()]
+def run(config, model=None):
+    """Measure every question in `config`, write the CSV and return the rows.
+
+    `model` picks one model size from a config that holds several, see `load`.
+    """
+    rows = [question_row(q) for q in load(config, model).values()]
     RESULTS.mkdir(exist_ok=True)
-    with (RESULTS / f"{config}.csv").open("w", newline="") as fh:
+    name = f"{config}-{model}" if model else config
+    with (RESULTS / f"{name}.csv").open("w", newline="") as fh:
         writer = csv.DictWriter(fh, list(rows[0]))
         writer.writeheader()
         for row in rows:
@@ -127,9 +132,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", default=PILOT, help="folder under mcq/ to run")
     parser.add_argument("--all", action="store_true", help="run every probability config")
+    parser.add_argument("--sizes", action="store_true", help="run the five Qwen3 model sizes")
     args = parser.parse_args()
-    for config in CONFIGS if args.all else [args.config]:
-        print(f"\n{config}")
-        rows = run(config)
+    jobs = [(config, None) for config in (CONFIGS if args.all else [args.config])]
+    if args.sizes:
+        jobs = [(QWEN, size) for size in QWEN_SIZES]
+    for config, model in jobs:
+        print(f"\n{config} {model or ''}")
+        rows = run(config, model)
         report(rows)
         arrangement(rows)

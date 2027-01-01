@@ -20,7 +20,7 @@ A [quick trial](real/README.md) of the paper's public GPQA runs show there's lik
 
 ## What it says about the paper's findings
 
-We then [went back to the paper's findings](claims/README.md) on 11 of its public GPQA configs, across Sonnet 4, o3-mini and o4-mini.
+We then [went back to the paper's findings](claims/README.md) on its public GPQA runs, across Sonnet 4, o3-mini, o4-mini and five sizes of Qwen3.
 
 ![Three panels of lines, one line for each of 11 configs, across questions sorted into fifths by reasoning length. Error incoherence rises, the runs split into more camps, and wrong runs agree less but stay well above chance.](claims/figure.png)
 
@@ -29,8 +29,8 @@ We then [went back to the paper's findings](claims/README.md) on 11 of its publi
 | Questions with longer reasoning have more incoherent errors | Yes, in all 11 configs | Messier with length, but far from random. On the longest fifth, wrong runs still agree 69% to 78% of the time, against 43% by chance |
 | Within one question, the longer runs are more incoherent | Yes, in all 11 configs | Only a little messier. Longer runs mostly land in the same two or three camps |
 | A bigger reasoning budget cuts incoherence a little | Yes, for o3-mini and o4-mini | What it removes is the messier part |
-| Bigger models are not more coherent on hard questions | Not tested yet | |
-| Ensembling cuts variance | Not tested yet | |
+| Bigger models are not more coherent on hard questions | Yes, on Qwen3 | The variance that size does not remove is still in camps. The largest model puts 74% of its wrong runs on one wrong option |
+| Averaging runs cuts variance | Yes, exactly as 1 ÷ runs | It removes the camps by hedging between them. Certainty falls from 0.89 to 0.61 |
 
 - **The paper's numbers stand.** We reproduce them from its own runs and code.
 - **The variance is not a smear.** Each run is sure of its answer, the runs fall into about 2.4 camps, and wrong runs mostly pick the same wrong option.

@@ -1,8 +1,8 @@
 # The paper's findings
 
-Three of the Hot Mess paper's GPQA findings, read again by asking how the variance is arranged.
+Five of the Hot Mess paper's GPQA findings, read again by asking how the variance is arranged.
 
-- **All three findings hold.** We get the paper's numbers and the paper's directions on its own public runs, for 11 configs across three models.
+- **All five findings hold.** We get the paper's numbers and the paper's directions on its own public runs, for 11 configs across three models and five sizes of a fourth.
 - **The variance is not a smear.** Where the variance sits, a run puts 88% to 95% on its top option, and the runs fall into about 2.4 camps. Wrong runs pick the same wrong option 79% to 88% of the time, against 43% by chance.
 - **It is not a steady response to the prompt either.** The few-shot examples set only a few points of the variance. The rest comes from sampling.
 - **Longer reasoning does make it messier.** On the questions with the longest reasoning the runs split into more camps and wrong runs agree less. They still agree about three times in four.
@@ -14,10 +14,10 @@ Three of the Hot Mess paper's GPQA findings, read again by asking how the varian
 |---|---|---|
 | 1 | Questions with longer reasoning have more incoherent errors | Yes |
 | 2 | Within one question, the runs that reason longer are more incoherent | Yes |
-| 3 | Bigger models are not more coherent on hard questions | Not yet, see [limitations](#limitations) |
+| 3 | Bigger models are not more coherent on hard questions | Yes, without Cohesion |
 | 4 | A bigger reasoning budget cuts incoherence only a little | Yes |
-| 5 | Ensembling cuts variance as 1 ÷ ensemble size | Not yet |
-| 6 | So failures on hard tasks "do not correspond to pursuit of any stable goal" | Through 1, 2 and 4 |
+| 5 | Ensembling cuts variance as 1 ÷ ensemble size | Yes |
+| 6 | So failures on hard tasks "do not correspond to pursuit of any stable goal" | Through 1 to 5 |
 
 ## The readings
 
@@ -84,6 +84,29 @@ We split each question's 40 runs at their median length, as the paper does. Each
 - **Longer runs lean towards a different answer, a little.** The last column is the share of a question's variance that lies between its two halves. It is 0.05 to 0.08, and regrouping the runs at random gives 0.03.
 - **Verdict: holds, and the change in arrangement is small.** A run that reasons for longer is slightly more likely to leave the main camps. Mostly it lands in the same two or three.
 
+## Claim 3: bigger models
+
+The paper tests model size on Qwen3, from 1.7B to 32B. We sort the questions by how long Qwen3-32B reasons on them, as the paper does, and take the shortest and longest fifths. Wrong answer agreement has a chance level of 0.44.
+
+| Fifth | Size | Accuracy | Error incoherence | Camps | Wrong answer agreement |
+|---|---|---|---|---|---|
+| Shortest | 1.7B | 0.45 | 0.44 | 2.45 | 0.80 |
+| Shortest | 4B | 0.67 | 0.37 | 2.04 | 0.87 |
+| Shortest | 8B | 0.74 | 0.31 | 2.00 | 0.90 |
+| Shortest | 14B | 0.74 | 0.22 | 2.00 | 0.94 |
+| Shortest | 32B | 0.79 | 0.13 | 1.75 | 0.97 |
+| Longest | 1.7B | 0.28 | 0.55 | 2.87 | 0.71 |
+| Longest | 4B | 0.33 | 0.50 | 2.80 | 0.73 |
+| Longest | 8B | 0.40 | 0.53 | 2.66 | 0.76 |
+| Longest | 14B | 0.42 | 0.50 | 2.51 | 0.78 |
+| Longest | 32B | 0.42 | 0.59 | 2.72 | 0.74 |
+
+- **The paper's finding holds.** On the easy fifth, error incoherence falls from 0.44 to 0.13 as the model grows. On the hard fifth it goes from 0.55 to 0.59, a change whose interval does not clear 0.
+- **On easy questions a bigger model is tidier on every reading.** Camps fall from 2.45 to 1.75 and wrong answer agreement rises from 0.80 to 0.97.
+- **On hard questions the arrangement barely moves.** Camps fall by 0.15 and wrong answer agreement rises by 0.03, which does not clear 0. The largest model still puts 74% of its wrong runs on one wrong option.
+- **Cohesion has nothing to read here.** Each Qwen3 run gives one letter. Any two runs then match or fully differ, so Cohesion reads the same for two camps as for four.
+- **Verdict: holds, and the variance that size does not remove is still in camps.**
+
 ## Claim 4: a bigger reasoning budget
 
 Every question, by reasoning budget. Context share has a chance level of 0.23, or 0.26 for o4-mini at low.
@@ -107,6 +130,26 @@ Every question, by reasoning budget. Context share has a chance level of 0.23, o
 - **The few-shot examples matter most at small budgets.** Context share is 0.35 for o3-mini at low and falls to 0.26 by high. For Sonnet 4 it is 0.02 to 0.03 above chance throughout.
 - **More runs agree.** With 33 runs in each context in place of 4, o4-mini at medium gives a context share of 0.05 against 0.03 by chance.
 - **Verdict: holds, and what a bigger budget removes is the messier part.**
+
+## Claim 5: ensembling
+
+The paper averages several runs into one answer. We do the same on o4-mini at medium, which has 330 runs of each question.
+
+| Runs averaged | Error incoherence | Brier bias | Brier variance | Variance × runs | Certainty |
+|---|---|---|---|---|---|
+| 1 | 0.38 | 0.37 | 0.143 | 0.143 | 0.89 |
+| 2 | 0.19 | 0.36 | 0.072 | 0.143 | 0.72 |
+| 4 | 0.10 | 0.36 | 0.036 | 0.143 | 0.67 |
+| 8 | 0.06 | 0.36 | 0.018 | 0.142 | 0.64 |
+| 16 | 0.03 | 0.35 | 0.009 | 0.144 | 0.62 |
+| 32 | 0.02 | 0.35 | 0.004 | 0.141 | 0.61 |
+
+- **The paper's finding holds exactly.** Variance times the number of runs stays at 0.14, so variance falls as 1 ÷ runs. Bias does not move.
+- **Averaging removes the camps by hedging between them.** A single run puts 89% on its top option. An average of 32 puts 61% on it.
+- **That works for an answer, not for an action.** You can report "61% A, 30% B". You can't take 61% of one action and 30% of another. The paper makes the same point about action loops.
+- **Verdict: holds, and it is what camps predict.** Averaging sure runs that disagree gives one unsure answer.
+
+Error incoherence for one run reads 0.38 here against 0.43 in [the validity checks](../validity/README.md). This table scores 10 answers at a time, as the paper does, and fewer answers read lower.
 
 ## What this says about the interpretation
 
@@ -134,16 +177,17 @@ You need [uv](https://docs.astral.sh/uv/). Run these from the repo root.
 | Print every table above, from the CSVs in the repo | `uv run claims/main.py` |
 | Redraw the figure to `claims/figure.png` | `uv run claims/plot.py` |
 | Rebuild the per-question CSVs in `real/results/` | `uv run real/main.py --all` |
-| Rebuild the claim 2 CSVs in `claims/results/` | `uv run claims/main.py --halves` |
+| Rebuild the Qwen3 CSVs in `real/results/` | `uv run real/main.py --sizes` |
+| Rebuild the claim 2 and 5 CSVs in `claims/results/` | `uv run claims/main.py --rebuild` |
 | Print the context share with 33 runs in each context | `uv run real/main.py --config o4-mini-gpqa-prob-fewshot-cot-medium-many` |
 
-The last two download about 6 GB of the paper's runs the first time. In the printed tables a star marks a change whose 90% interval clears 0, from 1,000 redraws of the questions.
+The rebuilds download about 14 GB of the paper's runs the first time. In the printed tables a star marks a change whose 90% interval clears 0, from 1,000 redraws of the questions.
 
 ## Limitations
 
 - **One benchmark.** Every number is from GPQA, 448 multiple choice questions with four options. Four options leave little room between two camps and a mess.
-- **Three models.** They are Sonnet 4, o3-mini and o4-mini. The folders named `o3-` in the dataset hold o3-mini runs.
-- **Claim 3 needs other data.** The paper tests model size on Qwen3, whose runs give one letter each and no probabilities. Camps and wrong answer agreement still work there. Cohesion does not.
-- **Claim 5 is not tested yet.** Averaging runs removes camps only by hedging between them, which is worth a look.
+- **Four models.** They are Sonnet 4, o3-mini, o4-mini and Qwen3. The folders named `o3-` in the dataset hold o3-mini runs.
+- **Claim 3 is tested on GPQA only.** The paper also uses MMLU, and Gemma3 and Llama3. A test with Cohesion would need new Qwen3 runs that ask for probabilities.
+- **The paper's other settings are not tested.** Its synthetic optimiser has no public outputs, its survey has no model outputs, and its open ended questions need paid embeddings.
 - **The agentic tasks are not tested.** The paper's SWE-bench runs are the nearest to "taking actions", and its claim about accidents rests most on those.
 - **Camps follow each run's top option.** A run that puts 51% on A and 49% on B counts as favouring A. Certainty is high enough here that this rarely matters.

@@ -74,6 +74,7 @@ The paper's runs are public at [hot-mess/hot-mess-data](https://huggingface.co/d
 
 - **Each answer is four probabilities.** The model ends with a line like `<PROB>0.70, 0.05, 0.25, 0.00</PROB>`, so each question gives a 40 × 4 table, the same shape as the toy.
 - **Parsing follows the paper's loader.** That is `load_model_data` in [haeggee/hot-mess-of-ai](https://github.com/haeggee/hot-mess-of-ai/blob/main/scripts/utils.py). An answer with no usable probabilities becomes uniform, as in the paper. That happened 7 times in 17,920 answers.
+- **The Qwen3 runs give a letter, not probabilities.** Each becomes a sample with 100% on that letter, read with the paper's own patterns.
 - **Each run also keeps its length and its few-shot context.** Length is the run's output tokens, which the paper uses as reasoning length. Runs with the same prompt hash saw the same few-shot examples.
 - **The measures are the toy's, with the paper's smoothing.** Before taking logs we add 10⁻¹² to every option, as the paper does. The code lives in [`measures.py`](../measures.py), and the toy uses the same file.
 - **We keep scores, not questions.** The paper's runs are MIT licensed, so please cite the paper as its [dataset card](https://huggingface.co/datasets/hot-mess/hot-mess-data) asks. GPQA asks that its questions not be posted online, so `real/results/` holds only per-question scores, with no question text, options or model answers.
@@ -88,6 +89,7 @@ You need [uv](https://docs.astral.sh/uv/). The first run downloads about 550 MB 
 | Redraw the figure to `real/figure.png` | `uv run real/plot.py` |
 | Run another config from the dataset | `uv run real/main.py --config o4-mini-gpqa-prob-fewshot-cot-high-2` |
 | Run all 11 probability configs, about 6 GB | `uv run real/main.py --all` |
+| Run the five Qwen3 model sizes, about 3.5 GB | `uv run real/main.py --sizes` |
 
 Each run writes one row per question to `real/results/<config>.csv`. Parsed answers are cached in `data/cache/`, so a second run takes seconds.
 
