@@ -6,6 +6,7 @@ Five of the Hot Mess paper's GPQA findings, read again by asking how the varianc
 - **The variance is not a smear.** Where the variance sits, a run puts 88% to 95% on its top option, and the runs fall into about 2.4 camps. Wrong runs pick the same wrong option 79% to 88% of the time, against 43% by chance.
 - **It is not a steady response to the prompt either.** The few-shot examples set only a few points of the variance. The rest comes from sampling.
 - **Longer reasoning does make it messier.** On the questions with the longest reasoning the runs split into more camps and wrong runs agree less. They still agree about three times in four.
+- **Cohesion tells the models apart where error incoherence does not.** On those longest questions every config has an error incoherence of 0.47 to 0.59. Cohesion reads 0.69 to 0.73 for Sonnet 4 and 0.19 to 0.32 for o4-mini.
 - **So the paper's numbers stand, and its reading needs one more word.** The failures look less like noise and more like a chance pick among two or three answers, one of them a favourite wrong answer.
 
 ## What we tested
@@ -31,7 +32,7 @@ Error incoherence says how much of the error is variance. These say how that var
 | Context share | The share of variance that lies between the 10 sets of few-shot examples | Near chance, 0.23 | Well above chance |
 
 - **Every reading is pooled the way the paper pools.** Camps and Cohesion are means weighted by each question's variance. So they describe the questions where the paper's variance sits.
-- **We use Cohesion above chance, not raw Cohesion.** Raw Cohesion is mostly certainty on this data, see [the validity checks](../validity/README.md).
+- **Each verdict uses Cohesion above chance, not raw Cohesion.** Raw Cohesion is mostly certainty for Sonnet 4, see [the validity checks](../validity/README.md). We show raw Cohesion once, to [compare the models](#cohesion-tells-the-models-apart).
 - **The predictions came first.** Those for camps, wrong answer agreement and context share were written down before any test ran. Cohesion above chance came out of the validity checks.
 - **[The real data](../real/README.md#how-the-variance-is-arranged) defines each reading in full.**
 
@@ -59,6 +60,26 @@ We sort each config's 448 questions by mean reasoning length and cut them into f
 - **Every reading moves the way a mess predicts.** Camps rise, wrong answer agreement falls and Cohesion above chance falls. Each change's 90% interval clears 0, bar two for Sonnet 4 at 16k.
 - **None of them reaches a mess.** In the longest fifth the runs fall into 2.5 to 2.9 camps, not 4. Wrong runs agree 69% to 78% of the time, against 43% to 44% by chance.
 - **Verdict: holds, and the extra variance is messier, but it is still far from random.**
+
+### Cohesion tells the models apart
+
+![Eight panels of lines, one line for each of 11 configs, across questions sorted into fifths by reasoning length. Accuracy falls and error incoherence, Incoherence and camps rise for every model. Raw Cohesion stays near 0.7 to 0.8 for Claude Sonnet 4 and falls to between 0.2 and 0.5 for o3-mini and o4-mini.](readings.png)
+
+The fifth of questions with the longest reasoning, as the range over each model's budgets.
+
+| Model | Error incoherence | Camps | Wrong answer agreement | Cohesion | Certainty |
+|---|---|---|---|---|---|
+| Sonnet 4 | 0.54 to 0.59 | 2.66 to 2.69 | 0.73 to 0.75 | 0.69 to 0.73 | 0.95 to 0.96 |
+| o3-mini | 0.49 to 0.55 | 2.48 to 2.58 | 0.76 to 0.77 | 0.45 to 0.50 | 0.92 to 0.94 |
+| o4-mini | 0.47 to 0.54 | 2.57 to 2.86 | 0.69 to 0.78 | 0.19 to 0.32 | 0.86 to 0.90 |
+
+- **Three readings put the models close together.** Over all 11 configs, error incoherence spans 0.47 to 0.59, camps 2.48 to 2.86 and wrong answer agreement 0.69 to 0.78.
+- **Cohesion spreads them out.** It spans 0.19 to 0.73, in three bands that do not overlap.
+- **The paths differ too.** From the shortest fifth to the longest, Cohesion falls by 0.04 to 0.16 for Sonnet 4 and by 0.21 to 0.44 for the other two.
+- **Certainty accounts for about three fifths of the gap.** Sonnet 4's runs are surer, and that alone predicts a gap of 0.29 between it and o4-mini. We see 0.47. The share is 58% to 71% by how we measure it, see [the gap between models](../validity/README.md#the-gap-between-models).
+- **The rest is not certainty.** Camps do not add a steady share. At the same certainty and camps, Sonnet 4 still reads higher.
+- **So the same score hides two kinds of disagreement.** Sonnet 4's runs stay sure and split into camps. o4-mini's runs hedge more as questions get longer, which is nearer to the loose spread in [the toy](../toy/README.md).
+- **All 11 configs have 40 runs.** Raw Cohesion moves with the number of runs, so this comparison only holds at the same count, see [the validity checks](../validity/README.md#does-that-hold-for-every-model).
 
 ## Claim 2: the longer runs of one question
 
@@ -160,10 +181,12 @@ The paper reads variance as failure that does "not correspond to pursuit of any 
 | Are the runs unsure, smearing their answer over the options? | No. Certainty is 0.88 to 0.95 where the variance sits |
 | Do the runs scatter over all four options? | No. They fall into about 2.4 camps, and 2.5 to 2.9 on the hardest questions |
 | Do wrong runs pick wrong answers at random? | No. They agree on one wrong option 79% to 88% of the time, against 43% by chance |
+| Do different models pick the same wrong answer? | Mostly. Four models share it on 67% to 71% of questions, against 34% by chance |
 | Does the prompt decide which answer a run gives? | Mostly not. The few-shot examples set a few points of the variance |
 | Does all this weaken as tasks get harder? | Yes. Every reading moves towards a mess with longer reasoning |
 
 - **The model has a favourite wrong answer.** A mess would spread its wrong runs over three options. These runs mostly pick one, even in questions where most runs are right.
+- **Other models share that favourite.** So the wrong answer mostly belongs to the question, see [wrong the same way](../wrong/README.md).
 - **But you can't tell in advance which answer a run will give.** The prompt does not pick the camp, so the paper is right that the failure is not steady.
 - **"A chance pick among a few answers" fits better than "a hot mess".** Each run is sure, the set of answers is small, and chance picks among them.
 - **The paper's trend still points its way.** Harder questions are messier on every reading. We can't say from 448 questions whether that carries on until the camps are gone.
@@ -175,7 +198,7 @@ You need [uv](https://docs.astral.sh/uv/). Run these from the repo root.
 | What | Command |
 |---|---|
 | Print every table above, from the CSVs in the repo | `uv run claims/main.py` |
-| Redraw the figure to `claims/figure.png` | `uv run claims/plot.py` |
+| Redraw `claims/figure.png` and `claims/readings.png` | `uv run claims/plot.py` |
 | Rebuild the per-question CSVs in `real/results/` | `uv run real/main.py --all` |
 | Rebuild the Qwen3 CSVs in `real/results/` | `uv run real/main.py --sizes` |
 | Rebuild the claim 2 and 5 CSVs in `claims/results/` | `uv run claims/main.py --rebuild` |

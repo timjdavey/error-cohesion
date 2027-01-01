@@ -35,6 +35,34 @@ We then [went back to the paper's findings](claims/README.md) on its public GPQA
 - **The paper's numbers stand.** We reproduce them from its own runs and code.
 - **The variance is not a smear.** Each run is sure of its answer, the runs fall into about 2.4 camps, and wrong runs mostly pick the same wrong option.
 - **It is not steady either.** The prompt does not decide which camp a run lands in, so you can't tell in advance what a run will answer.
-- **Raw Cohesion could not carry these tests alone.** On this data it is mostly a reading of how sure each run is, see [the validity checks](validity/README.md). The tests use Cohesion above a shuffled baseline, next to two simpler readings.
+
+## Wrong the same way
+
+The wrong runs are [not spread at random](wrong/README.md). Most sit on one wrong option for their question, and other models pick that same option.
+
+![Three panels. The first is a simulated mess, where the top wrong option takes 43% of wrong runs. The second is Claude Sonnet 4, where it takes 83%. The third is a bar chart: two different models share a top wrong option on 69% of questions, one model against itself on 89%, and chance is 34%.](wrong/figure.png)
+
+- **83% of Sonnet 4's wrong runs sit on one wrong option for their question.** A mess would give 43%. It is 57% to 88% across every model in the dataset.
+- **It holds where the paper scores the error as variance.** In questions where most runs are right, it is 60% to 85%, against 46% to 54% by chance.
+- **Models from three labs share that wrong option.** Sonnet 4, o3-mini, o4-mini and Qwen3 32B agree on 67% to 71% of questions, against 34% by chance.
+- **The more capable the model, the more it shares.** Sharing rises with size in Qwen3, Gemma 3 and Llama 3. The smallest models are at chance.
+- **So what goes wrong is steady, and only when it goes wrong is chance.** GPQA is multiple choice with tempting wrong options, so part of this is the exam.
+
+## Cohesion tells the models apart
+
+On the hardest questions, error incoherence reads the three models alike. Cohesion [does not](claims/README.md#cohesion-tells-the-models-apart).
+
+![Eight panels of lines, one line for each of 11 configs, across questions sorted into fifths by reasoning length. Accuracy falls and error incoherence, Incoherence and camps rise for every model. Raw Cohesion stays near 0.7 to 0.8 for Claude Sonnet 4 and falls to between 0.2 and 0.5 for o3-mini and o4-mini.](claims/readings.png)
+
+| Model, on the fifth of questions with the longest reasoning | Error incoherence | Cohesion | Certainty |
+|---|---|---|---|
+| Sonnet 4 | 0.54 to 0.59 | 0.69 to 0.73 | 0.95 to 0.96 |
+| o3-mini | 0.49 to 0.55 | 0.45 to 0.50 | 0.92 to 0.94 |
+| o4-mini | 0.47 to 0.54 | 0.19 to 0.32 | 0.86 to 0.90 |
+
+- **The same error incoherence hides two kinds of disagreement.** Sonnet 4's runs stay sure and split into camps. o4-mini's runs hedge more as questions get longer.
+- **Cohesion follows reasoning length for o3-mini and o4-mini, and barely for Sonnet 4.** Across questions the rank correlation is −0.43 to −0.69 for the first two and −0.16 to −0.21 for Sonnet 4.
+- **It reads more than how sure each run is.** Certainty accounts for about three fifths of the gap between Sonnet 4 and o4-mini. Across questions, certainty leads for Sonnet 4 and camps lead for o4-mini, see [the validity checks](validity/README.md#does-that-hold-for-every-model).
+- **Each verdict above still uses Cohesion above a shuffled baseline.** Raw Cohesion moves with the number of runs, so it only compares sets of the same size.
 
 Thanks again to the Hot Mess authors for publishing their runs and loading code. The pilot would not be possible without both.

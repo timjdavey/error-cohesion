@@ -106,7 +106,11 @@ def length(rng):
             )
             print(line + f" {last['wrong_agreement_chance']:7.2f}")
             for number, fifth in enumerate(fifths, 1):
-                rows.append({"model": model, "budget": budget, "fifth": number} | summary(fifth))
+                # Incoherence is an amount, not a share, so it is a plain mean over the questions.
+                extra = {"incoherence": fifth["incoherence"].mean()}
+                rows.append(
+                    {"model": model, "budget": budget, "fifth": number} | summary(fifth) | extra
+                )
     write(rows, "length.csv")
 
 

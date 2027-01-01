@@ -1,7 +1,8 @@
 """Draw claim 1: how the variance is arranged as questions need longer reasoning.
 
-Run `uv run claims/plot.py` to write `claims/figure.png` from `claims/results/length.csv`,
-which `uv run claims/main.py` writes.
+Run `uv run claims/plot.py` to write `claims/figure.png` and `claims/readings.png` from
+`claims/results/length.csv`, which `uv run claims/main.py` writes. The first has the three
+readings the claim rests on. The second has every reading, Cohesion among them.
 """
 
 import csv
@@ -27,6 +28,16 @@ PANELS = [  # column, title, note
         "share on one wrong option",
     ),
 ]
+READINGS = [  # column, title, note
+    ("accuracy", "Accuracy", "share of runs that are right"),
+    ("error_incoherence", "Error incoherence", "the paper's measure"),
+    ("incoherence", "Incoherence", "mean over questions"),
+    ("certainty", "Certainty", "how sure each run is"),
+    ("cohesion", "Cohesion", "raw"),
+    ("cohesion_above_chance", "Cohesion above chance", "less a shuffled baseline"),
+    ("camps", "Camps", "1 is one camp, 4 is an even split"),
+    ("wrong_agreement", "Wrong answer agreement", "share on one wrong option"),
+]
 HERE = Path(__file__).parent
 
 
@@ -39,11 +50,11 @@ def lines():
     return out
 
 
-def main():
+def draw(name, panels, shape, size, heading, note, note_y, layout):
     """Draw one panel per reading, with one line per model and reasoning budget."""
-    fig, axes = plt.subplots(1, 3, figsize=(12, 4.9), facecolor=SURFACE)
+    fig, axes = plt.subplots(*shape, figsize=size, facecolor=SURFACE)
     data = lines()
-    for ax, (column, title, note) in zip(axes, PANELS, strict=True):
+    for ax, (column, title, note_) in zip(axes.flat, panels, strict=True):
         for (model, _), rows in data.items():
             ax.plot(
                 range(1, 6), [float(r[column]) for r in rows],
@@ -56,6 +67,9 @@ def main():
                 5, sum(chance) / len(chance) + 0.015, "chance", color=MUTED, fontsize=10, ha="right"
             )
             ax.set_ylim(0.3, 1.02)
+        if column == "cohesion_above_chance":
+            ax.axhline(0, color=MUTED, linewidth=1.2, linestyle=(0, (4, 3)))
+            ax.text(1, 0.008, "chance", color=MUTED, fontsize=10, ha="left")
         ax.set_facecolor(SURFACE)
         ax.tick_params(length=0, colors=MUTED, labelsize=10)
         for side, spine in ax.spines.items():
@@ -67,24 +81,35 @@ def main():
         for label, align in zip(ax.get_xticklabels(), ["left", "center", "right"], strict=True):
             label.set_horizontalalignment(align)
         ax.set_title(title, color=INK, fontsize=12.5, fontweight="bold", loc="left", pad=24)
-        ax.text(0, 1.03, note, transform=ax.transAxes, color=MUTED, fontsize=10.5)
+        ax.text(0, 1.03, note_, transform=ax.transAxes, color=MUTED, fontsize=10.5)
     handles = [plt.Line2D([], [], color=c, linewidth=2.2) for _, c in MODELS.values()]
     fig.legend(
         handles, [name for name, _ in MODELS.values()],
         title="One line for each reasoning budget",
         loc="lower center", ncol=3, frameon=False, fontsize=11, labelcolor=INK, title_fontsize=10.5,
     )  # fmt: skip
-    fig.suptitle(
+    fig.suptitle(heading, x=0.035, ha="left", color=INK, fontsize=15, fontweight="bold")
+    fig.text(0.035, note_y, note, color=MUTED, fontsize=11)
+    fig.subplots_adjust(left=0.045, right=0.985, **layout)
+    fig.savefig(HERE / name, dpi=170, facecolor=SURFACE)
+    print(HERE / name)
+
+
+def main():
+    """Draw the three readings claim 1 rests on, then every reading."""
+    draw(
+        "figure.png", PANELS, (1, 3), (12, 4.9),
         "GPQA questions sorted by how long the model reasons on them",
-        x=0.035, ha="left", color=INK, fontsize=15, fontweight="bold",
+        "448 questions in fifths, 40 runs each, from the Hot Mess paper's public runs",
+        0.895, {"top": 0.74, "bottom": 0.21, "wspace": 0.2},
     )  # fmt: skip
-    fig.text(
-        0.035, 0.895, "448 questions in fifths, 40 runs each, from the Hot Mess paper's public runs",
-        color=MUTED, fontsize=11,
+    draw(
+        "readings.png", READINGS, (2, 4), (14, 7.8),
+        "Every reading against how long the model reasons",
+        "448 GPQA questions in fifths, 40 runs each. Top row: how much the runs disagree. "
+        "Bottom row: how the disagreement is arranged.",
+        0.93, {"top": 0.82, "bottom": 0.14, "wspace": 0.22, "hspace": 0.52},
     )  # fmt: skip
-    fig.subplots_adjust(left=0.045, right=0.985, top=0.74, bottom=0.21, wspace=0.2)
-    fig.savefig(HERE / "figure.png", dpi=170, facecolor=SURFACE)
-    print(HERE / "figure.png")
 
 
 if __name__ == "__main__":
