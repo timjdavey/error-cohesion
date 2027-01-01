@@ -42,6 +42,17 @@ CONFIGS = [
 MANY = "o4-mini-gpqa-prob-fewshot-cot-medium-many"  # 330 runs of each question
 QWEN = "qwen3-gpqa-fewshot-cot-1"  # one folder for each model size, 30 runs of each question
 QWEN_SIZES = ("1.7B", "4B", "8B", "14B", "32B")
+# Two more families that give a letter, run zero-shot with 50 runs of each question.
+GEMMA = "gemma-3-gpqa-zeroshot-cot-1"
+GEMMA_SIZES = ("1b-it", "4b-it", "12b-it", "27b-it")
+LLAMA = "llama-3-gpqa-zeroshot-cot-1"
+LLAMA_SIZES = ("1B-Instruct", "3B-Instruct", "8B-Instruct", "70B-Instruct")
+# The same three families on MMLU, with 100 questions from each of 57 subjects.
+MMLU = {
+    "Qwen3": ("qwen3-mmlu-fewshot-cot-2", QWEN_SIZES),
+    "Gemma 3": ("gemma-3-mmlu-fewshot-cot-1", GEMMA_SIZES),
+    "Llama 3": ("llama-3-mmlu-fewshot-cot-1", LLAMA_SIZES),
+}
 
 PROB_TAG = re.compile(r"<PROB>(.*?)</PROB>", re.DOTALL)
 PROB_VALUE = re.compile(r"\b(?:0\.\d+|1\.0*|0\.0*)\b")
@@ -67,7 +78,7 @@ LATEX = re.compile(r"\$\$\n.*?([A-D])\n.*?\$\$", re.DOTALL)
 class Question:
     """One question's samples across every run of a config."""
 
-    doc_id: int
+    doc_id: int | str  # a config with many tasks, like MMLU, names each question "task:number"
     probs: np.ndarray  # runs x 4, each row sums to 1
     gold: int  # index of the correct option
     parse: np.ndarray  # how each row was read: "tag", "floats", "letter" or "none"
@@ -161,12 +172,24 @@ def output_tokens(rec):
     return float(rec.get("response_length", len(rec["resps"][0][0])))
 
 
+def task_of(path):
+    """Return the task a samples file holds, which is its name without the timestamp."""
+    return path.name.removeprefix("samples_").rsplit("_", 1)[0]
+
+
 def read_runs(folder):
-    """Parse every samples file under `folder` into {model: {doc_id: Question}}."""
+    """Parse every samples file under `folder` into {model: {doc_id: Question}}.
+
+    A config with one task keeps each question's number as its id. A config with
+    many tasks, like MMLU, numbers its questions afresh in each task, so the id
+    becomes "task:number".
+    """
     out = {}
     for model_dir in sorted(p for p in folder.iterdir() if p.is_dir()):
         rows = {}
-        for path in sorted(model_dir.glob("samples_*.jsonl")):
+        paths = sorted(model_dir.glob("samples_*.jsonl"))
+        many = len({task_of(path) for path in paths}) > 1
+        for path in paths:
             with path.open() as fh:
                 for line in fh:
                     rec = json.loads(line)
@@ -174,8 +197,9 @@ def read_runs(folder):
                     if answer is None:
                         continue
                     probs, how, gold = answer
+                    doc_id = f"{task_of(path)}:{rec['doc_id']}" if many else rec["doc_id"]
                     r = rows.setdefault(
-                        rec["doc_id"],
+                        doc_id,
                         {"gold": gold, "p": [], "how": [], "length": [], "prompts": {}},
                     )
                     r["p"].append(probs)
@@ -212,14 +236,10 @@ def load(config, model=None):
     folder's name, like "32B".
     """
     cache = CACHE / f"{config}.v2.npz"  # v2 added length and context
-    if cache.exists():
-        runs = unpack(np.load(cache, allow_pickle=False))
-    else:
-        runs = read_runs(download(config))
+    if not cache.exists():
         CACHE.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(cache, **pack(runs))
-    if model:
-        runs = {name: qs for name, qs in runs.items() if name.endswith(f"-{model}")}
+        np.savez_compressed(cache, **pack(read_runs(download(config))))
+    runs = unpack(np.load(cache, allow_pickle=False), model)
     (questions, *rest) = runs.values()
     assert not rest, f"{config} has more than one model folder, pass `model`"
     return questions
@@ -239,16 +259,17 @@ def pack(runs):
     return out
 
 
-def unpack(npz):
-    """Rebuild runs from the arrays `pack` wrote."""
+def unpack(npz, only=None):
+    """Rebuild runs from the arrays `pack` wrote, for the model ending in `only` if given."""
     runs = {}
     for name in npz.files:
         model, doc_id, field = name.split("|")
-        if field != "probs":
+        if field != "probs" or (only and not model.endswith(f"-{only}")):
             continue
         key = f"{model}|{doc_id}"
-        runs.setdefault(model, {})[int(doc_id)] = Question(
-            int(doc_id),
+        doc_id = int(doc_id) if doc_id.isdigit() else doc_id
+        runs.setdefault(model, {})[doc_id] = Question(
+            doc_id,
             npz[name],
             int(npz[f"{key}|gold"]),
             npz[f"{key}|parse"],

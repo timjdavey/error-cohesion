@@ -49,6 +49,7 @@ Cohesion is one reading of how the runs are arranged. Three simpler ones sit nex
 - **Most of the variance is sure runs in two or three camps.** Where the variance sits, a run puts 95% on its top option on average, and the runs fall into 2.4 camps.
 - **Wrong runs mostly agree with each other.** Of the 6,068 runs that favour a wrong option, 83% pick their question's most common wrong option. If wrong runs picked among the three wrong options at random, it would be 43%.
 - **That holds where the error is variance.** In questions where most runs are right, the paper scores the wrong runs as variance. They still agree 80% of the time, against 50% by chance.
+- **Other models pick the same wrong option.** See [wrong the same way](../wrong/README.md) for every config and for each pair of models.
 - **The few-shot examples do not pick the camp.** Each question is run with 10 sets of few-shot examples, 4 runs each. Only 25% of the variance lies between those sets, and regrouping the runs at random gives 23%.
 - **So this is neither a smear nor a steady response to the prompt.** The runs choose among a few answers, and chance decides which, not the prompt. Whether to call that a mess is the question the [open questions](#open-questions) turn on.
 
@@ -100,5 +101,6 @@ These are worth a look next. We haven't tested any of them.
 - **How much does certainty drive Cohesion?** When every run puts 100% on one option, Cohesion reads about 0.95 whatever the split, as [the toy](../toy/README.md#limitations) notes. Certainty is 0.95 where the variance sits, so much of the high Cohesion above may come from that.
 - **Is a chance pick among two or three answers a mess?** The runs don't smear, and wrong runs agree. But the prompt doesn't pick the camp, so you can't tell in advance which answer a run will give.
 - **Other models, settings and reasoning lengths are now tested.** See [the paper's findings](../claims/README.md), which covers 11 configs, and [the validity checks](../validity/README.md) on Cohesion itself.
+- **How much certainty drives Cohesion depends on the model.** It is most of Cohesion for Sonnet 4 and less for o3-mini and o4-mini, see [every model](../validity/README.md#does-that-hold-for-every-model).
 - **Per-question error incoherence piles up near 1.0.** When most runs are right and sure, the geometric mean puts almost all its weight on the right answer, so bias is near zero and any disagreement scores near 1. The paper pools over questions, so its numbers don't have this problem.
 - **Cohesion still ignores the right answer.** As in the toy, two camps of wrong answers can score the same as one right camp and one wrong camp.
