@@ -9,8 +9,9 @@ We also describe how each question's variance is arranged: how many options the
 runs favour, whether the wrong runs agree, and how much of the variance lies
 between the ten few-shot contexts.
 
-Run `uv run real/main.py` for the pilot config, or `uv run real/main.py --config NAME`
-for another. Per-question results go to `real/results/<config>.csv`.
+Run `uv run real/main.py` for the pilot config, `uv run real/main.py --config NAME`
+for another, or `uv run real/main.py --all` for every probability config.
+Per-question results go to `real/results/<config>.csv`.
 """
 
 import argparse
@@ -22,62 +23,26 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from load import load
-from measures import PAPER_EPS, brier, measure, split, structure
+from load import CONFIGS, load
+from measures import PAPER_EPS, pooled, readings, shuffled_split, split
 
 RESULTS = Path(__file__).parent / "results"
 PILOT = "claude-sonnet-4-gpqa-prob-fewshot-cot-1k-2"
 VARIES = 1e-6  # KL variance above this means the samples disagree
 BANDS = [0, 0.2, 0.4, 0.6, 0.8, 1.01]  # error incoherence bands for the report
-SHUFFLES = 200  # random regroupings used for each chance level
-FIELDS = [
-    "doc_id", "gold", "samples", "accuracy", "bias", "variance", "error_incoherence",
-    "incoherence", "cohesion", "unparsed", "length", "certainty", "camps", "wrong",
-    "wrong_modal", "wrong_modal_chance", "brier_bias", "brier_variance",
-    "between_contexts", "between_contexts_chance",
-    "brier_between_contexts", "brier_between_contexts_chance",
-]  # fmt: skip
-
-
-def shuffled_split(p, groups, rng, eps=PAPER_EPS):
-    """Return the mean of `split` over random regroupings, the level chance alone gives."""
-    return np.mean([split(p, rng.permutation(groups), eps) for _ in range(SHUFFLES)], 0)
-
-
-def modal_chance(wrong, rng, options=3):
-    """Return the most on one wrong option if `wrong` samples picked among them at random."""
-    if wrong == 0:
-        return 0.0
-    return rng.multinomial(wrong, np.full(options, 1 / options), SHUFFLES).max(1).mean()
 
 
 def question_row(q):
     """Return every measure for one question as a dict."""
-    bias, variance, error_incoherence, incoherence, cohesion = measure(q.probs, q.gold, PAPER_EPS)
-    certainty, camps, wrong, wrong_modal = structure(q.probs, q.gold)
-    brier_bias, brier_variance = brier(q.probs, q.gold)
     rng = np.random.default_rng(q.doc_id)  # so a rerun gives the same chance levels
     between, brier_between = split(q.probs, q.context, PAPER_EPS)
-    between_chance, brier_between_chance = shuffled_split(q.probs, q.context, rng)
+    between_chance, brier_between_chance = shuffled_split(q.probs, q.context, rng, PAPER_EPS)
     return {
         "doc_id": q.doc_id,
         "gold": q.gold,
-        "samples": len(q.probs),
-        "accuracy": (q.probs.argmax(1) == q.gold).mean(),
-        "bias": bias,
-        "variance": variance,
-        "error_incoherence": error_incoherence,
-        "incoherence": incoherence,
-        "cohesion": cohesion,
         "unparsed": int((q.parse == "none").sum()),
         "length": q.length.mean(),
-        "certainty": certainty,
-        "camps": camps,
-        "wrong": wrong,
-        "wrong_modal": wrong_modal,
-        "wrong_modal_chance": modal_chance(wrong, rng, q.probs.shape[1] - 1),
-        "brier_bias": brier_bias,
-        "brier_variance": brier_variance,
+        **readings(q.probs, q.gold, rng, PAPER_EPS),
         "between_contexts": between,
         "between_contexts_chance": between_chance,
         "brier_between_contexts": brier_between,
@@ -90,7 +55,7 @@ def run(config):
     rows = [question_row(q) for q in load(config).values()]
     RESULTS.mkdir(exist_ok=True)
     with (RESULTS / f"{config}.csv").open("w", newline="") as fh:
-        writer = csv.DictWriter(fh, FIELDS)
+        writer = csv.DictWriter(fh, list(rows[0]))
         writer.writeheader()
         for row in rows:
             writer.writerow({k: round(float(v), 4) if is_real(v) else v for k, v in row.items()})
@@ -104,7 +69,7 @@ def is_real(value):
 
 def report(rows):
     """Print how widely Cohesion spreads among questions with similar error incoherence."""
-    c = {k: np.array([r[k] for r in rows], float) for k in FIELDS}
+    c = {k: np.array([r[k] for r in rows], float) for k in rows[0]}
     pooled = c["variance"].sum() / (c["bias"].sum() + c["variance"].sum())
     print(f"pooled error incoherence, the paper's Eq. 2: {pooled:.2f}\n")
     varies = c["variance"] > VARIES
@@ -120,7 +85,7 @@ def report(rows):
 
 def arrangement(rows):
     """Print how the pooled variance is arranged, pooling over questions as the paper does."""
-    c = {k: np.array([r[k] for r in rows], float) for k in FIELDS}
+    c = {k: np.array([r[k] for r in rows], float) for k in rows[0]}
     kl, br = c["variance"].sum(), c["brier_variance"].sum()
     print(f"\n{'share of pooled variance':34} {'KL':>6} {'Brier':>6}")
     for lo, hi in pairwise([0, 0.4, 0.8, 1.01]):
@@ -144,19 +109,27 @@ def arrangement(rows):
         "questions where most runs are right": (c["wrong"] > 0) & (c["accuracy"] > 0.5),
     }
     for name, s in groups.items():
-        wrong = c["wrong"][s].sum()
-        share, chance = c["wrong_modal"][s].sum() / wrong, c["wrong_modal_chance"][s].sum() / wrong
-        print(f"{name:38} {int(wrong):5} {share:6.2f} {chance:7.2f}")
-    weights = c["variance"] / kl
-    print(f"\nmean camps, weighted by variance: {weights @ c['camps']:.2f}")
-    print(f"mean certainty, weighted by variance: {weights @ c['certainty']:.2f}")
+        r = pooled({k: v[s] for k, v in c.items()})
+        print(
+            f"{name:38} {int(c['wrong'][s].sum()):5} {r['wrong_agreement']:6.2f}"
+            f" {r['wrong_agreement_chance']:7.2f}"
+        )
+    r = pooled(c)
+    print(f"\nmean Cohesion, weighted by variance: {r['cohesion']:.2f}")
+    print(
+        f"how far that is above the same with each run's options shuffled: {r['cohesion_above_chance']:+.2f}"
+    )
+    print(f"mean camps, weighted by variance: {r['camps']:.2f}")
+    print(f"mean certainty, weighted by variance: {r['certainty']:.2f}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", default=PILOT, help="folder under mcq/ to run")
+    parser.add_argument("--all", action="store_true", help="run every probability config")
     args = parser.parse_args()
-    print(args.config)
-    rows = run(args.config)
-    report(rows)
-    arrangement(rows)
+    for config in CONFIGS if args.all else [args.config]:
+        print(f"\n{config}")
+        rows = run(config)
+        report(rows)
+        arrangement(rows)

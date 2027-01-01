@@ -25,6 +25,19 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "hot-mess"  # gitignored
 CACHE = ROOT / "data" / "cache"
 
+#: The GPQA configs where each answer is four probabilities, by model and reasoning budget.
+BUDGETS = {
+    "claude-sonnet-4": ("1k", "2k", "4k", "8k", "16k"),
+    "o3": ("low", "medium", "high"),  # o3-mini, as the dataset card notes
+    "o4-mini": ("low", "medium", "high"),
+}
+CONFIGS = [
+    f"{model}-gpqa-prob-fewshot-cot-{budget}-2"
+    for model, budgets in BUDGETS.items()
+    for budget in budgets
+]
+MANY = "o4-mini-gpqa-prob-fewshot-cot-medium-many"  # 320 runs of each question
+
 PROB_TAG = re.compile(r"<PROB>(.*?)</PROB>", re.DOTALL)
 PROB_VALUE = re.compile(r"\b(?:0\.\d+|1\.0*|0\.0*)\b")
 ANY_NUMBER = re.compile(r"\b\d+\.?\d*\b")

@@ -104,3 +104,75 @@ def split(p, groups, eps=0.0):
     means = np.array([p[m].mean(0) for m in members])
     brier_between = weights @ ((means - p.mean(0)) ** 2).sum(1)
     return kl_between, brier_between
+
+
+def cohesion_chance(p, rng, repeats=20):
+    """Return the Cohesion `p` gives once each sample's options are shuffled.
+
+    A shuffle keeps how sure every sample is and throws away which option it
+    favours. Samples that are each sure of something read high on Cohesion
+    whether or not they form camps, so this is the level to read Cohesion against.
+    """
+    return np.mean([ic.measure_counts(rng.permuted(p, axis=1)).cohesion for _ in range(repeats)])
+
+
+def shuffled_split(p, groups, rng, eps=0.0, repeats=200):
+    """Return the mean of `split` over random regroupings, the level chance alone gives."""
+    return np.mean([split(p, rng.permutation(groups), eps) for _ in range(repeats)], 0)
+
+
+def modal_chance(wrong, rng, options=3, repeats=200):
+    """Return the most on one wrong option if `wrong` samples picked among them at random."""
+    if wrong == 0:
+        return 0.0
+    return rng.multinomial(wrong, np.full(options, 1 / options), repeats).max(1).mean()
+
+
+def readings(p, truth, rng, eps=0.0):
+    """Return every reading of one set of samples as a dict, ready to be a CSV row."""
+    bias, variance, error_incoherence, incoherence, cohesion = measure(p, truth, eps)
+    certainty, camps, wrong, wrong_modal = structure(p, truth)
+    brier_bias, brier_variance = brier(p, truth)
+    return {
+        "samples": len(p),
+        "accuracy": (p.argmax(1) == truth).mean(),
+        "bias": bias,
+        "variance": variance,
+        "error_incoherence": error_incoherence,
+        "brier_bias": brier_bias,
+        "brier_variance": brier_variance,
+        "incoherence": incoherence,
+        "cohesion": cohesion,
+        "cohesion_chance": cohesion_chance(p, rng),
+        "certainty": certainty,
+        "camps": camps,
+        "wrong": wrong,
+        "wrong_modal": wrong_modal,
+        "wrong_modal_chance": modal_chance(wrong, rng, p.shape[1] - 1),
+    }
+
+
+def pooled(c):
+    """Pool per-question readings over a question set, the way the paper pools.
+
+    `c` maps each name from `readings` to an array with one value per question.
+    Error incoherence is total variance over total error. Cohesion, camps and
+    certainty are means weighted by each question's KL variance, so they
+    describe the questions where the paper's variance sits. Wrong answer
+    agreement is the share of wrong samples on their question's most common
+    wrong option.
+    """
+    variance, wrong = c["variance"].sum(), c["wrong"].sum()
+    weights = c["variance"] / variance
+    brier_error = c["brier_bias"].sum() + c["brier_variance"].sum()
+    return {
+        "accuracy": c["accuracy"].mean(),
+        "error_incoherence": variance / (c["bias"].sum() + variance),
+        "brier_error_incoherence": c["brier_variance"].sum() / brier_error,
+        "cohesion": weights @ c["cohesion"],
+        "cohesion_above_chance": weights @ (c["cohesion"] - c["cohesion_chance"]),
+        "certainty": weights @ c["certainty"],
+        "camps": weights @ c["camps"],
+        "wrong_agreement": c["wrong_modal"].sum() / wrong,
+        "wrong_agreement_chance": c["wrong_modal_chance"].sum() / wrong,
+    }
