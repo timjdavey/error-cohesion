@@ -1,7 +1,8 @@
 """Draw where a model's wrong runs go, and how often two models share a top wrong option.
 
-Run `uv run wrong/plot.py` to write `wrong/figure.png` and `wrong/pairs.png`. It reads
-`real/results/` and `wrong/results/pairs.csv`, which `uv run wrong/main.py --rebuild` writes.
+Run `uv run wrong/plot.py` to write `wrong/figure.png`, `wrong/pairs.png` and
+`wrong/mmlu.png`. It reads `real/results/` and the pairs CSVs in `wrong/results/`,
+which `uv run wrong/main.py --rebuild` writes.
 """
 
 from pathlib import Path
@@ -13,7 +14,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 
-from main import MODELS, STRONG, agreement, pairs, read
+from main import MMLU_MODELS, MODELS, STRONG, agreement, pairs, read
 
 SURFACE, INK, MUTED = "#fcfcfb", "#0b0b0b", "#52514e"
 BLUE, ORANGE, GREY = "#2a78d6", "#eb6834", "#dddcd7"  # colours as in toy/plot.py
@@ -133,12 +134,13 @@ def figure():
     print(HERE / "figure.png")
 
 
-def grid():
-    """Draw the share of questions where each pair of models has the same top wrong option."""
-    table, names = pairs(), list(MODELS)
+def grid(models, prefix, name, benchmark):
+    """Draw the share of questions where each pair of `models` has the same top wrong option."""
+    table, names = pairs(prefix), list(models)
     share = np.array([[table[a, b][1] for b in names] for a in names])
     chance = np.mean([table[a, b][2] for a in names for b in names])
-    fig, ax = plt.subplots(figsize=(13.2, 11.4), facecolor=SURFACE)
+    side = 0.7 * len(names)
+    fig, ax = plt.subplots(figsize=(side + 2, side + 0.2), facecolor=SURFACE)
     ramp = LinearSegmentedColormap.from_list("blue", ["#eef4fc", "#9cc1ee", BLUE, "#174a8a"])
     ax.imshow(share, cmap=ramp, vmin=chance, vmax=0.95)
     for i in range(len(names)):
@@ -156,21 +158,25 @@ def grid():
     ax.tick_params(which="both", length=0, colors=INK, labelsize=10.5)
     for spine in ax.spines.values():
         spine.set_visible(False)
+    height = fig.get_figheight()
     fig.text(
-        0.03, 0.98, "How often two models share a top wrong option",
+        0.03, 1 - 0.23 / height, "How often two models share a top wrong option",
         color=INK, fontsize=15, fontweight="bold", va="top",
     )  # fmt: skip
     fig.text(
-        0.03, 0.952,
-        f"GPQA questions where both have 3 or more wrong runs. Chance is {chance:.0%}. "
+        0.03, 1 - 0.56 / height,
+        f"{benchmark} questions where both have 3 or more wrong runs. Chance is {chance:.0%}.\n"
         "The diagonal is one model against itself, on two random halves of its runs.",
-        color=MUTED, fontsize=11, va="top",
+        color=MUTED, fontsize=11, va="top", linespacing=1.4,
     )  # fmt: skip
-    fig.subplots_adjust(left=0.11, right=0.99, top=0.91, bottom=0.1)
-    fig.savefig(HERE / "pairs.png", dpi=170, facecolor=SURFACE)
-    print(HERE / "pairs.png")
+    fig.subplots_adjust(
+        left=1.45 / fig.get_figwidth(), right=0.99, top=1 - 1.2 / height, bottom=0.1
+    )
+    fig.savefig(HERE / name, dpi=170, facecolor=SURFACE)
+    print(HERE / name)
 
 
 if __name__ == "__main__":
     figure()
-    grid()
+    grid(MODELS, "", "pairs.png", "GPQA")
+    grid(MMLU_MODELS, "mmlu_", "mmlu.png", "MMLU")

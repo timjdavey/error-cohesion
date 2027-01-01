@@ -192,7 +192,7 @@ def read_runs(folder):
         for path in paths:
             with path.open() as fh:
                 for line in fh:
-                    rec = json.loads(line)
+                    rec = json.loads(line.strip("\x00"))  # one MMLU file is padded with nulls
                     answer = read_answer(rec)
                     if answer is None:
                         continue

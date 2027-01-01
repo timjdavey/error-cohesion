@@ -186,7 +186,7 @@ The paper reads variance as failure that does "not correspond to pursuit of any 
 | Does all this weaken as tasks get harder? | Yes. Every reading moves towards a mess with longer reasoning |
 
 - **The model has a favourite wrong answer.** A mess would spread its wrong runs over three options. These runs mostly pick one, even in questions where most runs are right.
-- **Other models share that favourite.** So the wrong answer mostly belongs to the question, see [wrong the same way](../wrong/README.md).
+- **Other models share that favourite.** So the wrong answer mostly belongs to the question, see [wrong the same way](../wrong/README.md). It holds on MMLU too, for Qwen3, Gemma 3 and Llama 3.
 - **But you can't tell in advance which answer a run will give.** The prompt does not pick the camp, so the paper is right that the failure is not steady.
 - **"A chance pick among a few answers" fits better than "a hot mess".** Each run is sure, the set of answers is small, and chance picks among them.
 - **The paper's trend still points its way.** Harder questions are messier on every reading. We can't say from 448 questions whether that carries on until the camps are gone.
@@ -208,7 +208,7 @@ The rebuilds download about 14 GB of the paper's runs the first time. In the pri
 
 ## Limitations
 
-- **One benchmark.** Every number is from GPQA, 448 multiple choice questions with four options. Four options leave little room between two camps and a mess.
+- **One benchmark for the claims.** Every number here is from GPQA, 448 multiple choice questions with four options. Four options leave little room between two camps and a mess.
 - **Four models.** They are Sonnet 4, o3-mini, o4-mini and Qwen3. The folders named `o3-` in the dataset hold o3-mini runs.
 - **Claim 3 is tested on GPQA only.** The paper also uses MMLU, and Gemma3 and Llama3. A test with Cohesion would need new Qwen3 runs that ask for probabilities.
 - **The paper's other settings are not tested.** Its synthetic optimiser has no public outputs, its survey has no model outputs, and its open ended questions need paid embeddings.

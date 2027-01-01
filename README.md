@@ -46,7 +46,8 @@ The wrong runs are [not spread at random](wrong/README.md). Most sit on one wron
 - **It holds where the paper scores the error as variance.** In questions where most runs are right, it is 60% to 85%, against 46% to 54% by chance.
 - **Models from three labs share that wrong option.** Sonnet 4, o3-mini, o4-mini and Qwen3 32B agree on 67% to 71% of questions, against 34% by chance.
 - **The more capable the model, the more it shares.** Sharing rises with size in Qwen3, Gemma 3 and Llama 3. The smallest models are at chance.
-- **So what goes wrong is steady, and only when it goes wrong is chance.** GPQA is multiple choice with tempting wrong options, so part of this is the exam.
+- **It holds on MMLU too.** There the largest Qwen3, Gemma 3 and Llama 3 share the wrong option on 74% to 78% of questions, against 34% by chance.
+- **So what goes wrong is steady, and only when it goes wrong is chance.** Both benchmarks are multiple choice with tempting wrong options, so part of this is the exam.
 
 ## Cohesion tells the models apart
 

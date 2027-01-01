@@ -7,6 +7,7 @@ Whether a model's wrong runs agree with each other, and whether other models pic
 - **It holds where the paper scores the error as variance.** In questions where most runs are right, the share is 60% to 85%, against 46% to 54% by chance.
 - **Different models share the same wrong option.** Sonnet 4, o3-mini, o4-mini and Qwen3 32B agree on 67% to 71% of questions, against 34% by chance.
 - **The more capable the model, the more it shares.** The largest Gemma 3 and Llama 3 agree with those four on 57% to 65% of questions. The smallest Llama 3 agrees on 33% to 36%, which is chance.
+- **It holds on a second benchmark.** On MMLU the wrong runs of 13 models sit on one wrong option 68% to 92% of the time. The largest of three families share that option on 74% to 78% of questions.
 - **So what goes wrong is steady, and only when it goes wrong is chance.** That is not a mess, and it is not steady pursuit of a wrong goal either.
 
 ## Words used here
@@ -97,6 +98,45 @@ For each pair of models we take the questions where both have 3 or more wrong ru
 - **Two more labs agree, a little less.** The largest Gemma 3 and Llama 3 share it with the four on 57% to 65% of questions. They were run with no few-shot examples, which may be part of the gap.
 - **The smallest models barely share it.** Gemma 3 and Llama 3 at 1B match the four on 33% to 38% of questions, against 34% by chance. Their wrong runs agree with each other, but not on the option the capable models pick.
 - **Sharing rises with size in all three families.** Against Sonnet 4, Qwen3 goes from 0.45 to 0.67, Gemma 3 from 0.38 to 0.57 and Llama 3 from 0.33 to 0.63.
+- **It is not only wrong answer keys.** A wrong key would make good models agree on the true answer and score them wrong. So we keep the questions where both models are mostly right. The six pairs still share it on 60% to 83%, against 37% by chance. That is only 25 to 47 questions each.
+
+## A second benchmark
+
+MMLU has 5,700 questions over 57 subjects, each with four options. Qwen3, Gemma 3 and Llama 3 ran it with few-shot examples, 39 to 50 runs for each question. Sonnet 4, o3-mini and o4-mini did not.
+
+| Model | Size | Unread | Wrong runs | Agreement | Chance | Agreement, mostly right | Chance |
+|---|---|---|---|---|---|---|---|
+| Qwen3 | 1.7B | 0.00 | 64,534 | 0.86 | 0.43 | 0.86 | 0.51 |
+| Qwen3 | 4B | 0.00 | 41,257 | 0.91 | 0.43 | 0.91 | 0.52 |
+| Qwen3 | 8B | 0.00 | 31,802 | 0.91 | 0.43 | 0.91 | 0.52 |
+| Qwen3 | 14B | 0.00 | 28,699 | 0.92 | 0.43 | 0.92 | 0.53 |
+| Qwen3 | 32B | 0.00 | 24,652 | 0.92 | 0.44 | 0.92 | 0.53 |
+| Gemma 3 | 1B | 0.06 | 153,194 | 0.81 | 0.42 | 0.80 | 0.48 |
+| Gemma 3 | 4B | 0.02 | 95,096 | 0.83 | 0.42 | 0.83 | 0.49 |
+| Gemma 3 | 12B | 0.01 | 56,666 | 0.88 | 0.42 | 0.86 | 0.49 |
+| Gemma 3 | 27B | 0.01 | 46,231 | 0.91 | 0.42 | 0.90 | 0.50 |
+| Llama 3.2 | 1B | 0.06 | 146,543 | 0.68 | 0.42 | 0.70 | 0.47 |
+| Llama 3.2 | 3B | 0.02 | 102,552 | 0.75 | 0.43 | 0.76 | 0.49 |
+| Llama 3.1 | 8B | 0.04 | 71,426 | 0.80 | 0.43 | 0.81 | 0.50 |
+| Llama 3.1 | 70B | 0.03 | 38,449 | 0.90 | 0.43 | 0.88 | 0.51 |
+
+- **Wrong runs agree more here than on GPQA.** The largest of each family read 0.90 to 0.92. Qwen3 32B reads 0.92 here and 0.82 on GPQA, with few-shot examples on both.
+- **Agreement rises with size again.** Qwen3 goes from 0.86 to 0.92, Gemma 3 from 0.81 to 0.91 and Llama 3 from 0.68 to 0.90.
+- **It holds where most runs are right.** There the share is 0.70 to 0.92, against 0.47 to 0.53 by chance.
+
+![A thirteen by thirteen grid of models on MMLU. Qwen3 32B, Gemma 3 27B and Llama 3.1 70B share a top wrong option on 74% to 78% of questions. Each model against itself is 79% to 96%. The shares fall to 40% to 54% for the 1B Gemma 3 and Llama 3 models, against a chance level of 34%.](mmlu.png)
+
+| Pair | Same top wrong option | Chance |
+|---|---|---|
+| One of the three largest against itself, on two random halves of its runs | 0.95 | 0.34 |
+| Two of Qwen3 32B, Gemma 3 27B and Llama 3.1 70B | 0.75, from 0.74 to 0.78 | 0.34 |
+| The same pairs, on questions where both are mostly right | 0.67, from 0.63 to 0.71 | 0.34 |
+| Two of Qwen3 1.7B, Gemma 3 1B and Llama 3.2 1B | 0.49, from 0.46 to 0.51 | 0.34 |
+
+- **Three families share the wrong option on three questions in four.** That is 74% to 78% of 776 to 1,089 questions, against 34% by chance and a ceiling of 95%.
+- **Wrong answer keys do not explain it.** Where both models are mostly right, they still share it on 63% to 71% of 118 to 191 questions.
+- **Sharing rises with size again.** Against Qwen3 32B, Gemma 3 goes from 0.44 at 1B to 0.74 at 27B. Llama 3 goes from 0.48 to 0.78.
+- **The 1B models share more here than on GPQA.** Against the largest of the other two families they read 40% to 49%. On GPQA they read 33% to 38% against the capable four, which is chance.
 
 ## What this says about the paper
 
@@ -104,7 +144,7 @@ For each pair of models we take the questions where both have 3 or more wrong ru
 - **Its measure is not built to see this.** Error incoherence says how much of the error is disagreement. It does not report which wrong option the runs pick.
 - **The paper's picture of variance is looser than the data.** Its Figure 1 calls bias "the tendency to pick a specific incorrect answer" and variance the tendency to pick inconsistently among options. Here the wrong runs it scores as variance pick one specific incorrect answer about four times in five.
 - **The paper is right that the failure is not steady.** A run may or may not land on the wrong option, and the prompt does not decide which, see [the context split](../real/README.md#how-the-variance-is-arranged).
-- **The paper's own related work points this way.** Its appendix D cites studies that find "larger models tend to make more correlated errors, even across providers and architectures". All three families above show the same trend.
+- **The paper's own related work points this way.** Its appendix D cites studies that find "larger models tend to make more correlated errors, even across providers and architectures". All three families above show the same trend, on both benchmarks.
 - **A second model may be a weak check.** Models that slip to the same wrong option can agree with each other and still be wrong. We have not tested this.
 
 ## Run it
@@ -114,17 +154,21 @@ You need [uv](https://docs.astral.sh/uv/). Run these from the repo root.
 | What | Command |
 |---|---|
 | Print every table, from the CSVs in the repo | `uv run wrong/main.py` |
-| Redraw `wrong/figure.png` and `wrong/pairs.png` | `uv run wrong/plot.py` |
-| Rebuild `wrong/results/` from the runs | `uv run wrong/main.py --rebuild` |
+| Print the MMLU tables | `uv run wrong/main.py --mmlu` |
+| Redraw `wrong/figure.png`, `wrong/pairs.png` and `wrong/mmlu.png` | `uv run wrong/plot.py` |
+| Rebuild the GPQA CSVs in `wrong/results/` from the runs | `uv run wrong/main.py --rebuild` |
+| Rebuild the MMLU CSVs | `uv run wrong/main.py --rebuild --mmlu` |
 
-The rebuild downloads the runs it needs the first time, about 11 GB for the 16 models.
+The GPQA rebuild downloads the runs it needs the first time, about 11 GB for the 16 models. The MMLU rebuild downloads about 20 GB in 34,000 files. The site limits how fast you can fetch them with no account, so allow a few hours.
 
 ## Limitations
 
-- **Multiple choice invites this.** GPQA has four options, and a good question has tempting wrong ones. A shared top wrong option is partly the exam, not the model.
-- **One benchmark.** Every number is from GPQA. We have not tested open ended answers or the paper's SWE-bench runs, where there is no fixed list of wrong answers.
+- **Multiple choice invites this.** GPQA and MMLU have four options, and a good question has tempting wrong ones. A shared top wrong option is partly the exam, not the model.
+- **Two benchmarks, both multiple choice.** We have not tested open ended answers or the paper's SWE-bench runs, where there is no fixed list of wrong answers.
+- **Only the open models ran both.** Sonnet 4, o3-mini and o4-mini have no MMLU runs in the dataset.
+- **Some answer keys are wrong.** MMLU is known to hold mislabelled questions, and we have not removed them. The check on questions where both models are mostly right is our guard against this.
 - **One config for each model in the pairs.** They are Sonnet 4 at 1k, o3-mini and o4-mini at medium, and each size of Qwen3, Gemma 3 and Llama 3.
 - **The models were not all run the same way.** Sonnet 4, o3-mini, o4-mini and Qwen3 saw few-shot examples. Gemma 3 and Llama 3 did not.
 - **Small models often give no answer we can read.** That is up to 22% of runs for Llama 3.2 at 1B. We leave those runs out, and they may not be like the rest.
-- **The pairs use fewer questions.** Both models need 3 or more wrong runs, which leaves 181 to 446 of the 448 questions.
-- **We keep counts, not answers.** GPQA asks that its questions stay offline, so `wrong/results/` holds only how often pairs match.
+- **The pairs use fewer questions.** Both models need 3 or more wrong runs. That leaves 181 to 446 of GPQA's 448 questions and 776 to 4,727 of MMLU's 5,700.
+- **We keep counts, not answers.** GPQA asks that its questions stay offline, so `wrong/results/` holds only how often pairs match. We do the same for MMLU.
