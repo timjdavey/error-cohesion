@@ -1,0 +1,149 @@
+# The paper's findings
+
+Three of the Hot Mess paper's GPQA findings, read again by asking how the variance is arranged.
+
+- **All three findings hold.** We get the paper's numbers and the paper's directions on its own public runs, for 11 configs across three models.
+- **The variance is not a smear.** Where the variance sits, a run puts 88% to 95% on its top option, and the runs fall into about 2.4 camps. Wrong runs pick the same wrong option 79% to 88% of the time, against 43% by chance.
+- **It is not a steady response to the prompt either.** The few-shot examples set only a few points of the variance. The rest comes from sampling.
+- **Longer reasoning does make it messier.** On the questions with the longest reasoning the runs split into more camps and wrong runs agree less. They still agree about three times in four.
+- **So the paper's numbers stand, and its reading needs one more word.** The failures look less like noise and more like a chance pick among two or three answers, one of them a favourite wrong answer.
+
+## What we tested
+
+| # | The paper's claim | Tested here |
+|---|---|---|
+| 1 | Questions with longer reasoning have more incoherent errors | Yes |
+| 2 | Within one question, the runs that reason longer are more incoherent | Yes |
+| 3 | Bigger models are not more coherent on hard questions | Not yet, see [limitations](#limitations) |
+| 4 | A bigger reasoning budget cuts incoherence only a little | Yes |
+| 5 | Ensembling cuts variance as 1 ÷ ensemble size | Not yet |
+| 6 | So failures on hard tasks "do not correspond to pursuit of any stable goal" | Through 1, 2 and 4 |
+
+## The readings
+
+Error incoherence says how much of the error is variance. These say how that variance is arranged.
+
+| Reading | What it says | A mess reads | Steady camps read |
+|---|---|---|---|
+| Camps | The effective number of options the runs favour | Near 4 | Near 2 |
+| Wrong answer agreement | The share of wrong runs on their question's most common wrong option | Near chance, about 0.43 | Near 1 |
+| Cohesion above chance | Cohesion, less what it reads once each run's options are shuffled | Near 0 | Well above 0 |
+| Context share | The share of variance that lies between the 10 sets of few-shot examples | Near chance, 0.23 | Well above chance |
+
+- **Every reading is pooled the way the paper pools.** Camps and Cohesion are means weighted by each question's variance. So they describe the questions where the paper's variance sits.
+- **We use Cohesion above chance, not raw Cohesion.** Raw Cohesion is mostly certainty on this data, see [the validity checks](../validity/README.md).
+- **The predictions came first.** Those for camps, wrong answer agreement and context share were written down before any test ran. Cohesion above chance came out of the validity checks.
+- **[The real data](../real/README.md#how-the-variance-is-arranged) defines each reading in full.**
+
+## Claim 1: longer reasoning, more incoherent
+
+![Three panels of lines, one line for each of 11 configs, across questions sorted into fifths by reasoning length. Error incoherence rises from between 0.07 and 0.33 to between 0.47 and 0.59. Camps rise from between 1.2 and 2.2 to between 2.5 and 2.9. Wrong answer agreement falls from between 0.90 and 0.98 to between 0.69 and 0.78, and stays above the chance level of 0.44.](figure.png)
+
+We sort each config's 448 questions by mean reasoning length and cut them into fifths, as the paper does. Each cell is the shortest fifth, then the longest.
+
+| Model | Budget | Error incoherence | Camps | Wrong answer agreement | Cohesion above chance |
+|---|---|---|---|---|---|
+| Sonnet 4 | 1k | 0.27 to 0.55 | 2.22 to 2.66 | 0.93 to 0.74 | 0.04 to 0.01 |
+| Sonnet 4 | 2k | 0.33 to 0.54 | 2.19 to 2.66 | 0.93 to 0.75 | 0.04 to 0.01 |
+| Sonnet 4 | 4k | 0.33 to 0.55 | 2.20 to 2.68 | 0.90 to 0.75 | 0.04 to 0.01 |
+| Sonnet 4 | 8k | 0.27 to 0.59 | 2.16 to 2.69 | 0.92 to 0.73 | 0.04 to 0.02 |
+| Sonnet 4 | 16k | 0.31 to 0.58 | 2.19 to 2.68 | 0.92 to 0.75 | 0.04 to 0.02 |
+| o3-mini | low | 0.16 to 0.49 | 1.50 to 2.56 | 0.98 to 0.76 | 0.17 to 0.05 |
+| o3-mini | medium | 0.12 to 0.55 | 1.48 to 2.58 | 0.96 to 0.76 | 0.21 to 0.06 |
+| o3-mini | high | 0.07 to 0.53 | 1.23 to 2.48 | 0.98 to 0.77 | 0.25 to 0.06 |
+| o4-mini | low | 0.22 to 0.54 | 1.57 to 2.86 | 0.94 to 0.69 | 0.22 to 0.05 |
+| o4-mini | medium | 0.12 to 0.54 | 1.36 to 2.67 | 0.96 to 0.72 | 0.27 to 0.05 |
+| o4-mini | high | 0.16 to 0.47 | 1.50 to 2.57 | 0.97 to 0.78 | 0.21 to 0.05 |
+
+- **The paper's finding holds in all 11 configs.** Error incoherence rises by 0.21 to 0.44 from the shortest fifth to the longest.
+- **Every reading moves the way a mess predicts.** Camps rise, wrong answer agreement falls and Cohesion above chance falls. Each change's 90% interval clears 0, bar two for Sonnet 4 at 16k.
+- **None of them reaches a mess.** In the longest fifth the runs fall into 2.5 to 2.9 camps, not 4. Wrong runs agree 69% to 78% of the time, against 43% to 44% by chance.
+- **Verdict: holds, and the extra variance is messier, but it is still far from random.**
+
+## Claim 2: the longer runs of one question
+
+We split each question's 40 runs at their median length, as the paper does. Each cell is the shorter half, then the longer.
+
+| Model | Budget | Accuracy | Error incoherence | Camps | Wrong answer agreement | Share between halves |
+|---|---|---|---|---|---|---|
+| Sonnet 4 | 1k | 0.67 to 0.66 | 0.40 to 0.45 | 2.33 to 2.41 | 0.85 to 0.82 | 0.06 |
+| Sonnet 4 | 2k | 0.67 to 0.66 | 0.40 to 0.46 | 2.28 to 2.39 | 0.86 to 0.82 | 0.06 |
+| Sonnet 4 | 4k | 0.69 to 0.67 | 0.42 to 0.48 | 2.32 to 2.35 | 0.85 to 0.83 | 0.05 |
+| Sonnet 4 | 8k | 0.70 to 0.69 | 0.39 to 0.48 | 2.26 to 2.40 | 0.86 to 0.83 | 0.06 |
+| Sonnet 4 | 16k | 0.70 to 0.70 | 0.40 to 0.47 | 2.29 to 2.36 | 0.86 to 0.83 | 0.05 |
+| o3-mini | low | 0.63 to 0.64 | 0.31 to 0.35 | 2.17 to 2.31 | 0.87 to 0.83 | 0.08 |
+| o3-mini | medium | 0.69 to 0.70 | 0.29 to 0.34 | 2.23 to 2.28 | 0.88 to 0.86 | 0.07 |
+| o3-mini | high | 0.73 to 0.73 | 0.25 to 0.35 | 2.11 to 2.25 | 0.92 to 0.86 | 0.08 |
+| o4-mini | low | 0.67 to 0.66 | 0.37 to 0.45 | 2.32 to 2.48 | 0.83 to 0.77 | 0.05 |
+| o4-mini | medium | 0.71 to 0.71 | 0.34 to 0.45 | 2.27 to 2.46 | 0.85 to 0.78 | 0.05 |
+| o4-mini | high | 0.73 to 0.73 | 0.34 to 0.41 | 2.21 to 2.35 | 0.86 to 0.82 | 0.06 |
+
+- **The paper's finding holds in all 11 configs.** The longer half is more incoherent by 0.04 to 0.11, at the same accuracy.
+- **We match the paper's number.** Pooled over both halves, Sonnet 4 at 1k gives 0.42. The paper's code gives 0.422.
+- **The longer half is a little messier.** Wrong answer agreement falls by 0.02 to 0.06 in every config. Camps rise by 0.03 to 0.18, and the rise clears chance in 8 of the 11. Cohesion above chance moves in only one.
+- **Longer runs lean towards a different answer, a little.** The last column is the share of a question's variance that lies between its two halves. It is 0.05 to 0.08, and regrouping the runs at random gives 0.03.
+- **Verdict: holds, and the change in arrangement is small.** A run that reasons for longer is slightly more likely to leave the main camps. Mostly it lands in the same two or three.
+
+## Claim 4: a bigger reasoning budget
+
+Every question, by reasoning budget. Context share has a chance level of 0.23, or 0.26 for o4-mini at low.
+
+| Model | Budget | Accuracy | Error incoherence | Camps | Wrong answer agreement | Context share |
+|---|---|---|---|---|---|---|
+| Sonnet 4 | 1k | 0.66 | 0.45 | 2.42 | 0.83 | 0.26 |
+| Sonnet 4 | 2k | 0.67 | 0.46 | 2.39 | 0.83 | 0.25 |
+| Sonnet 4 | 4k | 0.68 | 0.47 | 2.37 | 0.83 | 0.26 |
+| Sonnet 4 | 8k | 0.69 | 0.46 | 2.37 | 0.83 | 0.25 |
+| Sonnet 4 | 16k | 0.70 | 0.46 | 2.38 | 0.83 | 0.25 |
+| o3-mini | low | 0.64 | 0.37 | 2.34 | 0.84 | 0.35 |
+| o3-mini | medium | 0.69 | 0.35 | 2.27 | 0.86 | 0.29 |
+| o3-mini | high | 0.73 | 0.32 | 2.22 | 0.88 | 0.26 |
+| o4-mini | low | 0.67 | 0.45 | 2.44 | 0.79 | 0.31 |
+| o4-mini | medium | 0.71 | 0.43 | 2.43 | 0.80 | 0.26 |
+| o4-mini | high | 0.73 | 0.40 | 2.33 | 0.83 | 0.26 |
+
+- **The paper's finding holds.** From the smallest budget to the largest, error incoherence falls by 0.04 for o3-mini and 0.05 for o4-mini. It does not move for Sonnet 4.
+- **A bigger budget leaves the variance a little more ordered.** For o3-mini and o4-mini, camps fall by 0.11 to 0.12 and wrong answer agreement rises by 0.04. Nothing moves for Sonnet 4.
+- **The few-shot examples matter most at small budgets.** Context share is 0.35 for o3-mini at low and falls to 0.26 by high. For Sonnet 4 it is 0.02 to 0.03 above chance throughout.
+- **More runs agree.** With 33 runs in each context in place of 4, o4-mini at medium gives a context share of 0.05 against 0.03 by chance.
+- **Verdict: holds, and what a bigger budget removes is the messier part.**
+
+## What this says about the interpretation
+
+The paper reads variance as failure that does "not correspond to pursuit of any stable goal". The readings agree in part.
+
+| Question | Answer in this data |
+|---|---|
+| Are the runs unsure, smearing their answer over the options? | No. Certainty is 0.88 to 0.95 where the variance sits |
+| Do the runs scatter over all four options? | No. They fall into about 2.4 camps, and 2.5 to 2.9 on the hardest questions |
+| Do wrong runs pick wrong answers at random? | No. They agree on one wrong option 79% to 88% of the time, against 43% by chance |
+| Does the prompt decide which answer a run gives? | Mostly not. The few-shot examples set a few points of the variance |
+| Does all this weaken as tasks get harder? | Yes. Every reading moves towards a mess with longer reasoning |
+
+- **The model has a favourite wrong answer.** A mess would spread its wrong runs over three options. These runs mostly pick one, even in questions where most runs are right.
+- **But you can't tell in advance which answer a run will give.** The prompt does not pick the camp, so the paper is right that the failure is not steady.
+- **"A chance pick among a few answers" fits better than "a hot mess".** Each run is sure, the set of answers is small, and chance picks among them.
+- **The paper's trend still points its way.** Harder questions are messier on every reading. We can't say from 448 questions whether that carries on until the camps are gone.
+
+## Run it
+
+You need [uv](https://docs.astral.sh/uv/). Run these from the repo root.
+
+| What | Command |
+|---|---|
+| Print every table above, from the CSVs in the repo | `uv run claims/main.py` |
+| Redraw the figure to `claims/figure.png` | `uv run claims/plot.py` |
+| Rebuild the per-question CSVs in `real/results/` | `uv run real/main.py --all` |
+| Rebuild the claim 2 CSVs in `claims/results/` | `uv run claims/main.py --halves` |
+| Print the context share with 33 runs in each context | `uv run real/main.py --config o4-mini-gpqa-prob-fewshot-cot-medium-many` |
+
+The last two download about 6 GB of the paper's runs the first time. In the printed tables a star marks a change whose 90% interval clears 0, from 1,000 redraws of the questions.
+
+## Limitations
+
+- **One benchmark.** Every number is from GPQA, 448 multiple choice questions with four options. Four options leave little room between two camps and a mess.
+- **Three models.** They are Sonnet 4, o3-mini and o4-mini. The folders named `o3-` in the dataset hold o3-mini runs.
+- **Claim 3 needs other data.** The paper tests model size on Qwen3, whose runs give one letter each and no probabilities. Camps and wrong answer agreement still work there. Cohesion does not.
+- **Claim 5 is not tested yet.** Averaging runs removes camps only by hedging between them, which is worth a look.
+- **The agentic tasks are not tested.** The paper's SWE-bench runs are the nearest to "taking actions", and its claim about accidents rests most on those.
+- **Camps follow each run's top option.** A run that puts 51% on A and 49% on B counts as favouring A. Certainty is high enough here that this rarely matters.
