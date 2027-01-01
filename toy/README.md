@@ -40,6 +40,21 @@ Cohesion uses the package default `k`, 8 for each sample, so 240 here and 320 fo
 | Incoherence | How much the samples disagree with each other | [Entropy, 2024](https://doi.org/10.3390/e26080683) |
 | Cohesion | Whether that disagreement falls into a pattern, such as camps | [Entropy, 2023](https://doi.org/10.3390/e25121605) |
 
+## Simpler readings of the same samples
+
+[The real data](../real/README.md#how-the-variance-is-arranged) reports three simpler readings next to Cohesion. Here they are on the toy, where we know the answer.
+
+| Samples | Certainty | Camps | Wrong samples on one option | Variance between camps |
+|---|---|---|---|---|
+| Every sample has its own mix | 0.66 | 3.48 | 0.44 | 0.74 |
+| Five camps | 0.78 | 3.79 | 0.33 | 0.93 |
+| Two camps | 0.87 | 2.00 | 1.00 | 1.00 |
+
+- **A camp here is the set of samples that favour the same option.** Camps is the effective number of them, from 1 to 4. Certainty is the mean of each sample's largest probability.
+- **Camps and wrong answer agreement pick out two camps.** They read 2.00 and 1.00 there. They can't tell the other two sets apart, because both favour all four options.
+- **Splitting the variance by camp is a poor test.** Variance is exactly the variance between groups plus the variance within them, for any grouping. Grouped by favoured option, even the set with no camps has 74% of its variance between groups. So we only use the split for groups set in advance, like the few-shot context.
+- **Cohesion is the only one that separates all three.** It reads 0.03, 0.35 and 0.83.
+
 ## Run it
 
 You need [uv](https://docs.astral.sh/uv/). It installs everything else the first time you run a command. Run these from the repo root.
@@ -49,6 +64,7 @@ You need [uv](https://docs.astral.sh/uv/). It installs everything else the first
 | Print the table above | `uv run toy/main.py` |
 | Redraw the figure to `toy/figure.png` | `uv run toy/plot.py` |
 | Repeat over 20 seeds and five levels of variance | `uv run toy/main.py --sweep` |
+| Print the simpler readings | `uv run toy/main.py --arrangement` |
 
 ## How the toy is built
 

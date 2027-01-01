@@ -7,6 +7,9 @@ incoherence is variance / (bias + variance).
 
 Incoherence and Cohesion come from the `incoherence` package, with each sample
 treated as one trial.
+
+`structure` and `split` describe how the variance is arranged. A camp is the
+set of samples that favour the same option.
 """
 
 import incoherence as ic
@@ -46,3 +49,58 @@ def measure(p, truth=0, eps=0.0):
     """Return the Hot Mess measures, then Incoherence and Cohesion, for samples `p`."""
     result = ic.measure_counts(p)  # each sample is one trial
     return (*hot_mess(p, truth, eps), result.incoherence, result.cohesion)
+
+
+def brier(p, truth=0):
+    """Return the paper's Brier bias and variance for samples `p`.
+
+    The mean prediction is the plain mean here, not the geometric mean. Bias is
+    its squared distance to the right answer and variance is the mean squared
+    distance from each sample to it.
+    """
+    mean = p.mean(0)
+    return ((np.eye(p.shape[1])[truth] - mean) ** 2).sum(), ((p - mean) ** 2).sum(1).mean()
+
+
+def structure(p, truth=0):
+    """Return certainty, camps, wrong samples and the most on one wrong option.
+
+    Certainty is the mean of each sample's largest probability. Camps is the
+    effective number of options the samples favour, from 1 when they all favour
+    one to the number of options when they favour each equally. A tie goes to
+    the earlier option, as `argmax` does in the paper's code.
+    """
+    top = p.argmax(1)
+    share = np.bincount(top, minlength=p.shape[1]) / len(p)
+    camps = np.exp(-(share[share > 0] * np.log(share[share > 0])).sum())
+    wrong = np.bincount(top[top != truth], minlength=p.shape[1])
+    return p.max(1).mean(), camps, int(wrong.sum()), int(wrong.max())
+
+
+def _kl_variance(logp):
+    """KL variance from log samples, as minus the log of the geometric mean's normaliser."""
+    return max(0.0, -np.log(np.exp(logp.mean(0)).sum()))
+
+
+def split(p, groups, eps=0.0):
+    """Return the variance that lies between `groups`, in KL then Brier form.
+
+    Both variances are exactly a between group part plus a within group part,
+    for any grouping of the samples. The between part is the variance of the
+    group means, weighted by group size. The within part is what is left, and
+    the assert checks the two add up.
+    """
+    logp = np.log(smooth(p, eps) if eps else p)
+    labels, counts = np.unique(groups, return_counts=True)
+    weights = counts / len(p)
+    members = [groups == label for label in labels]
+
+    # The log of a group's geometric mean is its mean log sample, less its own normaliser.
+    log_means = np.array([np.log(softmax(logp[m].mean(0))) for m in members])
+    kl_between = max(0.0, -np.log(np.exp(weights @ log_means).sum()))
+    kl_within = weights @ [_kl_variance(logp[m]) for m in members]
+    assert np.isclose(kl_between + kl_within, _kl_variance(logp), atol=1e-8), "KL split is off"
+
+    means = np.array([p[m].mean(0) for m in members])
+    brier_between = weights @ ((means - p.mean(0)) ** 2).sum(1)
+    return kl_between, brier_between

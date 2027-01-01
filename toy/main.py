@@ -15,6 +15,8 @@ variance is identical too.
 
 Run `uv run toy/main.py` for the three ensembles in the figure, or
 `uv run toy/main.py --sweep` to repeat them over 20 seeds and a range of variances.
+`uv run toy/main.py --arrangement` prints the simpler readings of how the
+samples are arranged, which the real data uses next to Cohesion.
 """
 
 import argparse
@@ -24,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from measures import hot_mess, measure, softmax
+from measures import brier, hot_mess, measure, softmax, split, structure
 
 TRUTH = 0  # option A
 OPTIONS = 4
@@ -92,6 +94,24 @@ def figure_table():
         )
 
 
+def arrangement():
+    """Print the camps, the wrong answer agreement and the split by favoured option."""
+    z = shapes(np.random.default_rng(0))
+    print(
+        f"{'ensemble':18} {'certainty':>9} {'camps':>6} {'wrong':>6} {'on one option':>14}"
+        f" {'between camps, KL':>18} {'Brier':>6}"
+    )
+    for name in ("own mix (cloud)", "five camps", "two camps"):
+        p = build(z[name])
+        certainty, camps, wrong, modal = structure(p, TRUTH)
+        between, brier_between = split(p, p.argmax(1))
+        share, brier_share = between / hot_mess(p, TRUTH)[1], brier_between / brier(p, TRUTH)[1]
+        print(
+            f"{name:18} {certainty:9.2f} {camps:6.2f} {wrong:6d} {modal / wrong:14.2f}"
+            f" {share:18.2f} {brier_share:6.2f}"
+        )
+
+
 def sweep(seeds=20, variances=(0.1, 0.25, 0.5, 0.8, 1.5)):
     """Print the mean of each measure over `seeds` ensembles, for each target variance."""
     for variance in variances:
@@ -106,16 +126,17 @@ def sweep(seeds=20, variances=(0.1, 0.25, 0.5, 0.8, 1.5)):
         )
         for name, values in rows.items():
             m = np.mean(values, 0)
-            print(
-                f"{name:22} {m[0]:6.2f} {m[1]:9.2f} {m[2]:13.2f} {m[3]:12.2f} {m[4]:9.2f}"
-            )
+            print(f"{name:22} {m[0]:6.2f} {m[1]:9.2f} {m[2]:13.2f} {m[3]:12.2f} {m[4]:9.2f}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--sweep", action="store_true", help="repeat over seeds and variances")
+    parser.add_argument("--arrangement", action="store_true", help="print the simpler readings")
     args = parser.parse_args()
     if args.sweep:
         sweep()
+    elif args.arrangement:
+        arrangement()
     else:
         figure_table()

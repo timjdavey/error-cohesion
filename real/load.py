@@ -5,6 +5,10 @@ and filter. The `match-prob` rows hold the answer as four probabilities, like
 `<PROB>0.70, 0.05, 0.25, 0.00</PROB>`. Grouping one question's rows across the
 runs gives a (runs x 4) array, the same shape the toy uses.
 
+Each row also gives the run's output tokens, which the paper uses as reasoning
+length, and a hash of its prompt. Runs that share a prompt hash saw the same
+few-shot examples.
+
 Parsing follows `load_model_data` in the paper's `scripts/utils.py`
 (github.com/haeggee/hot-mess-of-ai), so our numbers line up with theirs.
 """
@@ -36,6 +40,8 @@ class Question:
     probs: np.ndarray  # runs x 4, each row sums to 1
     gold: int  # index of the correct option
     parse: np.ndarray  # how each row was read: "tag", "floats", "letter" or "none"
+    length: np.ndarray  # output tokens of each run, the paper's reasoning length
+    context: np.ndarray  # which few-shot context each run saw, numbered from 0
 
 
 def download(config):
@@ -84,6 +90,13 @@ def gold_index(target):
     return int(np.argmax([float(v) for v in PROB_TAG.search(target).group(1).split(",")]))
 
 
+def output_tokens(rec):
+    """Return a run's output tokens, as the paper's loader reads them, or nan if not recorded."""
+    usage = rec.get("usage", {})
+    key = "completion_tokens" if "completion_tokens_details" in usage else "output_tokens"
+    return float(usage.get(key, np.nan))
+
+
 def read_runs(folder):
     """Parse every samples file under `folder` into {model: {doc_id: Question}}."""
     out = {}
@@ -97,19 +110,40 @@ def read_runs(folder):
                         continue
                     probs, how = parse_probs(rec["resps"][0][0])
                     gold = gold_index(rec["target"])
-                    r = rows.setdefault(rec["doc_id"], {"gold": gold, "p": [], "how": []})
+                    r = rows.setdefault(
+                        rec["doc_id"],
+                        {"gold": gold, "p": [], "how": [], "length": [], "prompts": {}},
+                    )
                     r["p"].append(probs)
                     r["how"].append(how)
+                    r["length"].append(output_tokens(rec))
+                    # Number the prompts in the order they first appear.
+                    r["prompts"].setdefault(rec["prompt_hash"], []).append(len(r["p"]) - 1)
         out[model_dir.name] = {
-            doc_id: Question(doc_id, np.array(r["p"]), r["gold"], np.array(r["how"]))
+            doc_id: Question(
+                doc_id,
+                np.array(r["p"]),
+                r["gold"],
+                np.array(r["how"]),
+                np.array(r["length"]),
+                context_ids(r["prompts"], len(r["p"])),
+            )
             for doc_id, r in sorted(rows.items())
         }
     return out
 
 
+def context_ids(prompts, runs):
+    """Turn {prompt hash: run positions} into one context number per run."""
+    out = np.empty(runs, int)
+    for number, positions in enumerate(prompts.values()):
+        out[positions] = number
+    return out
+
+
 def load(config):
     """Return {doc_id: Question} for `config`, downloading and caching as needed."""
-    cache = CACHE / f"{config}.npz"
+    cache = CACHE / f"{config}.v2.npz"  # v2 added length and context
     if cache.exists():
         runs = unpack(np.load(cache, allow_pickle=False))
     else:
@@ -130,6 +164,8 @@ def pack(runs):
             out[f"{key}|probs"] = q.probs
             out[f"{key}|gold"] = np.array(q.gold)
             out[f"{key}|parse"] = q.parse
+            out[f"{key}|length"] = q.length
+            out[f"{key}|context"] = q.context
     return out
 
 
@@ -142,6 +178,11 @@ def unpack(npz):
             continue
         key = f"{model}|{doc_id}"
         runs.setdefault(model, {})[int(doc_id)] = Question(
-            int(doc_id), npz[name], int(npz[f"{key}|gold"]), npz[f"{key}|parse"]
+            int(doc_id),
+            npz[name],
+            int(npz[f"{key}|gold"]),
+            npz[f"{key}|parse"],
+            npz[f"{key}|length"],
+            npz[f"{key}|context"],
         )
     return {m: dict(sorted(qs.items())) for m, qs in runs.items()}
